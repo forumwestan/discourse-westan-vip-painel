@@ -27,7 +27,7 @@ RSpec.describe WestanVipPainel::PainelController do
     vip.add(user)
     get "/westan/vip-painel.json"
     expect(response.parsed_body).to include("can_use" => true, "is_premium" => false, "themes" => [])
-    %i[theme_id verified_enabled badge_enabled custom_card_enabled custom_title custom_logo_url custom_background_url].each do |key|
+    %i[theme_id verified_enabled badge_enabled custom_card_enabled custom_title custom_logo_url custom_background_url custom_badge_name custom_badge_public].each do |key|
       patch "/westan/vip-painel.json", params: { key => "true" }
       expect(response.status).to eq(403)
     end
@@ -82,5 +82,36 @@ RSpec.describe WestanVipPainel::PainelController do
     expect(response.status).to eq(200)
     expect(response.parsed_body["decoration"]["theme"]).to include("id" => "custom", "logoUrl" => "", "badgeBackgroundUrl" => "https://example.org/bg.png")
     expect(user.reload.custom_fields["westan_vip_custom_logo_url"].to_s).to eq("")
+  end
+
+  it "publishes a public custom badge to other VIP members and hides it when set back to private" do
+    other_user = Fabricate(:user)
+    premium.add(user)
+    premium.add(other_user)
+    allow(WestanVipPainel::BadgeImage).to receive(:validate!).with("https://example.org/public-bg.png", kind: :background).and_return("https://example.org/public-bg.png")
+
+    patch "/westan/vip-painel.json", params: {
+      theme_id: "custom",
+      custom_logo_url: "",
+      custom_background_url: "https://example.org/public-bg.png",
+      custom_badge_name: "Badge da Era",
+      custom_badge_public: true
+    }
+    expect(response.status).to eq(200)
+    expect(response.parsed_body["selection"]).to include("custom_badge_public" => true, "custom_badge_name" => "Badge da Era")
+
+    sign_in(other_user)
+    get "/westan/vip-painel.json"
+    expect(response.parsed_body["community_themes"].map { |t| t["id"] }).to include("community-#{user.id}")
+
+    patch "/westan/vip-painel.json", params: { theme_id: "community-#{user.id}" }
+    expect(response.status).to eq(200)
+    expect(response.parsed_body["decoration"]["theme"]).to include("id" => "community-#{user.id}", "name" => "Badge da Era")
+
+    sign_in(user)
+    patch "/westan/vip-painel.json", params: { custom_badge_public: false }
+    expect(response.status).to eq(200)
+    expect(WestanVipPainel::Preferences.payload(other_user)[:theme]).to be_nil
+    expect(WestanVipPainel::Preferences.payload(user)[:theme]["id"]).to eq("custom")
   end
 end

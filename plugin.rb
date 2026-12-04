@@ -3,7 +3,7 @@
 # name: discourse-westan-vip-painel
 # about: Ajustes do Premium: cores, selo, títulos e badges personalizados
 # meta_topic_id: 0
-# version: 0.2.1
+# version: 0.2.2
 # authors: Westan
 # url: https://github.com/forumwestan/discourse-westan-vip-painel
 # required_version: 3.2.0
@@ -32,6 +32,8 @@ module ::WestanVipPainel
     verified_enabled: "westan_vip_verified_enabled",
     custom_logo_url: "westan_vip_custom_logo_url",
     custom_background_url: "westan_vip_custom_background_url",
+    custom_badge_name: "westan_vip_custom_badge_name",
+    custom_badge_public: "westan_vip_custom_badge_public",
     custom_title: "westan_vip_custom_title"
   }.freeze
 

@@ -4,6 +4,8 @@ require "uri"
 
 module WestanVipPainel
   module Preferences
+    PUBLIC_BADGES_KEY = "public_badges"
+
     def self.in_group?(user, setting)
       return false unless user
       value = setting.to_s.strip.delete_prefix("@").downcase
@@ -51,6 +53,69 @@ module WestanVipPainel
       []
     end
 
+    def self.public_badges_store
+      return {} unless defined?(::PluginStore)
+      raw = ::PluginStore.get(WestanVipPainel::PLUGIN_NAME, PUBLIC_BADGES_KEY)
+      raw.is_a?(Hash) ? raw : {}
+    end
+
+    def self.public_badges(exclude_creator_id: nil)
+      public_badges_store.values.filter_map do |entry|
+        next unless entry.is_a?(Hash)
+        creator_id = entry["creatorId"].to_i
+        next if creator_id <= 0
+        next if exclude_creator_id && creator_id == exclude_creator_id.to_i
+        bg_url = media_url(entry["badgeBackgroundUrl"])
+        next if bg_url.blank?
+        creator_username = entry["creatorUsername"].to_s.strip
+        {
+          "id" => "community-#{creator_id}",
+          "name" => entry["name"].to_s.strip.presence || (creator_username.present? ? "Badge de #{creator_username}" : "Badge da comunidade"),
+          "creatorId" => creator_id,
+          "creatorUsername" => creator_username,
+          "logoUrl" => media_url(entry["logoUrl"]),
+          "badgeBackgroundUrl" => bg_url,
+          "badgeBackgroundIsVideo" => bg_url.match?(/\.(mp4|webm|ogg)(\?|#|\z)/i),
+          "isCommunity" => true,
+          "updatedAt" => entry["updatedAt"].to_i
+        }
+      end.sort_by { |item| -item["updatedAt"] }
+    end
+
+    def self.all_themes
+      themes + public_badges
+    end
+
+    def self.sync_public_badge!(user)
+      return unless defined?(::PluginStore) && user
+      sel = selection(user)
+      write = lambda do
+        store = public_badges_store.dup
+        key = user.id.to_s
+        if premium?(user) && sel[:custom_badge_public] && sel[:custom_background_url].present?
+          store[key] = {
+            "id" => "community-#{user.id}",
+            "creatorId" => user.id,
+            "creatorUsername" => user.username.to_s,
+            "name" => sel[:custom_badge_name].presence || "Badge de #{user.username}",
+            "logoUrl" => sel[:custom_logo_url],
+            "badgeBackgroundUrl" => sel[:custom_background_url],
+            "badgeBackgroundIsVideo" => false,
+            "updatedAt" => Time.now.to_i
+          }
+        else
+          store.delete(key)
+        end
+        ::PluginStore.set(WestanVipPainel::PLUGIN_NAME, PUBLIC_BADGES_KEY, store)
+      end
+
+      if defined?(::DistributedMutex)
+        ::DistributedMutex.synchronize("westan-vip-public-badges", &write)
+      else
+        write.call
+      end
+    end
+
     def self.selection(user)
       fields = CUSTOM_FIELDS
       premium = premium?(user)
@@ -62,7 +127,9 @@ module WestanVipPainel
         custom_card_enabled: premium && user.custom_fields[fields[:custom_card_enabled]] != "false",
         custom_title: premium ? user.custom_fields[fields[:custom_title]].to_s : "",
         custom_logo_url: premium ? media_url(user.custom_fields[fields[:custom_logo_url]]) : "",
-        custom_background_url: premium ? media_url(user.custom_fields[fields[:custom_background_url]]) : ""
+        custom_background_url: premium ? media_url(user.custom_fields[fields[:custom_background_url]]) : "",
+        custom_badge_name: premium ? user.custom_fields[fields[:custom_badge_name]].to_s : "",
+        custom_badge_public: premium && user.custom_fields[fields[:custom_badge_public]] == "true"
       }
     end
 
@@ -70,10 +137,11 @@ module WestanVipPainel
       return nil unless premium?(user) && selection[:badge_enabled]
       if selection[:theme_id] == "custom"
         return nil if selection[:custom_background_url].blank?
-        { "id" => "custom", "name" => "Meu badge", "logoUrl" => selection[:custom_logo_url],
+        { "id" => "custom", "name" => selection[:custom_badge_name].presence || "Meu badge",
+          "logoUrl" => selection[:custom_logo_url],
           "badgeBackgroundUrl" => selection[:custom_background_url], "badgeBackgroundIsVideo" => false }
       else
-        themes.find { |item| item["id"] == selection[:theme_id] }
+        all_themes.find { |item| item["id"] == selection[:theme_id] }
       end
     end
 

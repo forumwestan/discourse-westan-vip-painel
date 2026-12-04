@@ -15,13 +15,17 @@ module WestanVipPainel
                 name: current_user.name.presence || current_user.username,
                 avatar_url: current_user.avatar_template&.gsub("{size}", "128") },
         themes: premium ? Preferences.themes : [],
+        community_themes: premium ? Preferences.public_badges(exclude_creator_id: current_user.id) : [],
         colors: Colors.options(current_user), selection: Preferences.selection(current_user)
       }
     end
 
     def update
       raise Discourse::InvalidAccess unless Preferences.can_use?(current_user)
-      premium_fields = %i[theme_id verified_enabled badge_enabled custom_card_enabled custom_title custom_logo_url custom_background_url]
+      premium_fields = %i[
+        theme_id verified_enabled badge_enabled custom_card_enabled custom_title
+        custom_logo_url custom_background_url custom_badge_name custom_badge_public
+      ]
       if !Preferences.premium?(current_user) && premium_fields.any? { |key| params.key?(key) }
         raise Discourse::InvalidAccess
       end
@@ -30,7 +34,7 @@ module WestanVipPainel
       changes = {}
       if params.key?(:theme_id)
         theme_id = params[:theme_id].to_s
-        valid = %w[none custom] + Preferences.themes.map { |theme| theme["id"] }
+        valid = %w[none custom] + Preferences.all_themes.map { |theme| theme["id"] }
         raise Discourse::InvalidParameters.new(:theme_id) unless valid.include?(theme_id)
         changes[fields[:theme_id]] = theme_id
         changes[fields[:badge_enabled]] = theme_id == "none" ? "false" : "true"
@@ -41,18 +45,32 @@ module WestanVipPainel
         changes[fields[:custom_logo_url]] = logo.blank? ? "" : BadgeImage.validate!(logo, kind: :logo)
         changes[fields[:custom_background_url]] = BadgeImage.validate!(params[:custom_background_url], kind: :background)
       end
-      %i[verified_enabled custom_card_enabled].each do |key|
+      %i[verified_enabled custom_card_enabled custom_badge_public].each do |key|
         next unless params.key?(key)
         changes[fields[key]] = ActiveModel::Type::Boolean.new.cast(params[key]) ? "true" : "false"
       end
       changes[fields[:custom_title]] = params[:custom_title].to_s.strip.first(40) if params.key?(:custom_title)
+      changes[fields[:custom_badge_name]] = params[:custom_badge_name].to_s.strip.first(40) if params.key?(:custom_badge_name)
+
+      should_sync_public =
+        params[:theme_id] == "custom" ||
+        params.key?(:custom_badge_public) ||
+        params.key?(:custom_badge_name)
 
       current_user.with_lock do
         Colors.assign!(current_user, params[:nickname_color]) if params.key?(:nickname_color)
         changes.each { |key, value| current_user.custom_fields[key] = value }
         current_user.save_custom_fields
       end
-      render json: { success: true, selection: Preferences.selection(current_user), decoration: Preferences.payload(current_user) }
+      Preferences.sync_public_badge!(current_user) if should_sync_public
+
+      premium = Preferences.premium?(current_user)
+      render json: {
+        success: true,
+        selection: Preferences.selection(current_user),
+        decoration: Preferences.payload(current_user),
+        community_themes: premium ? Preferences.public_badges(exclude_creator_id: current_user.id) : []
+      }
     rescue BadgeImage::Invalid => error
       render json: { errors: [error.message] }, status: :unprocessable_entity
     end
@@ -77,7 +95,7 @@ module WestanVipPainel
       normalized_themes = array_param(:themes).map.with_index do |raw, index|
         item = raw.respond_to?(:to_unsafe_h) ? raw.to_unsafe_h : raw.to_h
         id = item["id"].to_s.strip.presence || "theme-#{index + 1}"
-        raise Discourse::InvalidParameters.new(:themes) if %w[none custom].include?(id)
+        raise Discourse::InvalidParameters.new(:themes) if %w[none custom].include?(id) || id.start_with?("community-")
         item.slice("id", "name", "badgeText", "borderFrom", "borderTo", "surfaceFrom", "surfaceTo", "cardFilterColor").merge(
           "id" => id, "name" => item["name"].to_s.first(80),
           "enabled" => ActiveModel::Type::Boolean.new.cast(item["enabled"]),

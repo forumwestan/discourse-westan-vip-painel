@@ -1,5 +1,6 @@
 import { apiInitializer } from "discourse/lib/api";
 import { ajax } from "discourse/lib/ajax";
+import { attachGlowRim } from "../lib/westan-glow-rim";
 
 const cache = new Map();
 const usernameCache = new Map();
@@ -94,9 +95,18 @@ function badgeHtml(theme) {
     : "";
   const content = theme.logoUrl
     ? `<img class="westan-vip-post-badge__logo" src="${safeLogo}" alt="${safeName}">`
-    : theme.id === "custom" ? "" : `<span>${escapeHtml(theme.badgeText || "VIP")}</span>`;
+    : theme.id === "custom" || theme.isCommunity
+      ? ""
+      : `<span>${escapeHtml(theme.badgeText || "VIP")}</span>`;
 
-  return `<span class="${badgeClasses(theme)}" title="${safeName}">${background}${content}</span>`;
+  return (
+    `<span class="${badgeClasses(theme)}" title="${safeName}">` +
+    `<span class="westan-vip-glow-fx" data-layer="haze" aria-hidden="true"><span class="westan-vip-glow-ring"></span></span>` +
+    `<span class="westan-vip-glow-fx" data-layer="bloom" aria-hidden="true"><span class="westan-vip-glow-ring"></span></span>` +
+    `<span class="westan-vip-glow-fx" aria-hidden="true"><span class="westan-vip-glow-ring"></span></span>` +
+    `<span class="westan-vip-post-badge__inner">${background}${content}</span>` +
+    `</span>`
+  );
 }
 
 function verifiedBadgeHtml(key) {
@@ -183,14 +193,34 @@ function syncExtras(scope, data) {
   }
 }
 
+function activateBadgeGlow(badgeEl) {
+  if (!badgeEl || typeof attachGlowRim !== "function") {
+    return;
+  }
+  const isFire =
+    badgeEl.classList.contains("westan-vip-theme-tema-1781739906453") ||
+    badgeEl.classList.contains("westan-vip-theme-name-watch-it-burn");
+  attachGlowRim(badgeEl, {
+    colors: isFire ? ["#ff4500", "#ffd000"] : ["#3b2cff", "#f050ff"],
+  });
+}
+
 function syncTheme(scope, target, data) {
   const existing = scope.querySelector(".westan-vip-post-badge");
   const fingerprint = JSON.stringify(data.theme);
   if (!data.badge_enabled || !data.theme) { existing?.remove(); return; }
-  if (!target || existing?.dataset.themeFingerprint === fingerprint) { return; }
+  if (!target) { return; }
+  if (existing?.dataset.themeFingerprint === fingerprint) {
+    activateBadgeGlow(existing);
+    return;
+  }
   existing?.remove();
   target.insertAdjacentHTML("beforeend", badgeHtml(data.theme));
-  target.querySelector(".westan-vip-post-badge").dataset.themeFingerprint = fingerprint;
+  const created = target.querySelector(".westan-vip-post-badge");
+  if (created) {
+    created.dataset.themeFingerprint = fingerprint;
+    activateBadgeGlow(created);
+  }
 }
 
 function findPostUserId(post) {

@@ -64,6 +64,74 @@
   text-align: start;
   > span:last-child { display: block; margin-top: 9px; font-size: .95rem; }
 }
+.westan-premium-badge-label {
+  display: grid !important;
+  gap: 2px;
+}
+.westan-premium-badge-meta {
+  font-size: 0.78rem;
+  color: var(--premium-muted);
+}
+.westan-premium-visibility {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.westan-premium-visibility__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 18px;
+  border: 1px solid var(--premium-border);
+  border-radius: 999px;
+  background: var(--premium-soft);
+  color: var(--premium-muted);
+  font-weight: 700;
+  font-size: 0.92rem;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+
+  svg {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 auto;
+  }
+
+  &[aria-pressed="true"] {
+    background: #dec5ee;
+    border-color: #c39be2;
+    color: #301c3e;
+  }
+}
+.westan-premium-preview-caption {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+
+  p {
+    margin: 0;
+    font-weight: 700;
+  }
+}
+.westan-premium-visibility-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+
+  &.is-private {
+    background: var(--premium-soft);
+    color: var(--premium-muted);
+  }
+
+  &.is-public {
+    background: #dec5ee;
+    color: #301c3e;
+  }
+}
 .westan-premium-badge-art {
   display: flex;
   position: relative;

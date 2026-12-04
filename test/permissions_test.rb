@@ -24,13 +24,22 @@ module UserField
   end
   def self.find_by(**); values.nil? ? nil : OpenStruct.new(user_field_options: Options.new); end
 end
+module PluginStore
+  class << self
+    attr_accessor :data
+    def get(plugin, key); (data || {})["#{plugin}:#{key}"]; end
+    def set(plugin, key, value); self.data ||= {}; data["#{plugin}:#{key}"] = value; end
+  end
+end
 SiteSetting = OpenStruct.new
 module WestanVipPainel
+  PLUGIN_NAME = "discourse-westan-vip-painel"
   CUSTOM_FIELDS = {
     theme_id: "westan_vip_theme_id", nickname_style_id: "westan_vip_nickname_style_id",
     verified_enabled: "westan_vip_verified_enabled", badge_enabled: "westan_vip_badge_enabled",
     custom_card_enabled: "westan_vip_custom_card_enabled", custom_title: "westan_vip_custom_title",
-    custom_logo_url: "westan_vip_custom_logo_url", custom_background_url: "westan_vip_custom_background_url"
+    custom_logo_url: "westan_vip_custom_logo_url", custom_background_url: "westan_vip_custom_background_url",
+    custom_badge_name: "westan_vip_custom_badge_name", custom_badge_public: "westan_vip_custom_badge_public"
   }
 end
 require_relative "../lib/westan_vip_painel/preferences"
@@ -40,6 +49,7 @@ class PremiumPermissionsTest < Minitest::Test
   P = WestanVipPainel::Preferences
   C = WestanVipPainel::Colors
   def setup
+    PluginStore.data = {}
     UserField.values = ["Dourado"]
     SiteSetting.westan_vip_painel_enabled = true
     SiteSetting.westan_vip_painel_group = "vip"
@@ -135,5 +145,33 @@ class PremiumPermissionsTest < Minitest::Test
   def test_url_validation
     ["http://example.org/a.png", "javascript:alert(1)", "https://user:pass@example.org/a.png", "not a URL"].each { |url| assert_equal "", P.media_url(url) }
     assert_equal "https://example.org/a.png", P.media_url("https://example.org/a.png")
+  end
+  def test_public_and_private_custom_badges
+    group("vip_elegivel")
+    other = OpenStruct.new(id: 99, username: "Serena", name: "Serena", groups: [OpenStruct.new(name: "vip_elegivel", id: 20)], custom_fields: { "westan_vip_theme_id" => "community-12" })
+    @user.custom_fields.merge!(
+      "westan_vip_theme_id" => "custom",
+      "westan_vip_custom_background_url" => "https://example.org/bg.png",
+      "westan_vip_custom_badge_name" => "Chromatica",
+      "westan_vip_custom_badge_public" => "false"
+    )
+    P.sync_public_badge!(@user)
+    assert_empty P.public_badges
+    assert_equal "Chromatica", P.payload(@user)[:theme]["name"]
+    assert_nil P.payload(other)[:theme]
+
+    @user.custom_fields["westan_vip_custom_badge_public"] = "true"
+    P.sync_public_badge!(@user)
+    assert_equal 1, P.public_badges.length
+    assert_empty P.public_badges(exclude_creator_id: @user.id)
+    assert_equal "community-12", P.payload(other)[:theme]["id"]
+    assert_equal "Chromatica", P.payload(other)[:theme]["name"]
+    assert_equal true, P.payload(other)[:theme]["isCommunity"]
+
+    @user.custom_fields["westan_vip_custom_badge_public"] = "false"
+    P.sync_public_badge!(@user)
+    assert_empty P.public_badges
+    assert_nil P.payload(other)[:theme]
+    assert_equal "custom", P.payload(@user)[:theme]["id"]
   end
 end

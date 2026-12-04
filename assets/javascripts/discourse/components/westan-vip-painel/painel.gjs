@@ -33,6 +33,9 @@ export default class WestanVipPainel extends Component {
   @tracked customTitle = this.args.model.selection?.custom_title || "";
   @tracked logoUrl = this.args.model.selection?.custom_logo_url || "";
   @tracked backgroundUrl = this.args.model.selection?.custom_background_url || "";
+  @tracked customBadgeName = this.args.model.selection?.custom_badge_name || "";
+  @tracked customBadgePublic = Boolean(this.args.model.selection?.custom_badge_public);
+  @tracked communityThemes = this.args.model.community_themes || [];
   @tracked saving = false;
   @tracked feedback = "";
   @tracked savedSelection = this.args.model.selection;
@@ -49,12 +52,31 @@ export default class WestanVipPainel extends Component {
   get showTitle() { return this.isPremium && this.customTitle.trim(); }
   get previewLogo() { return mediaUrl(this.logoUrl); }
   get previewBackground() { return mediaUrl(this.backgroundUrl); }
+  get previewBadgeName() { return this.customBadgeName.trim() || "Meu badge"; }
+  get visibilityBadgeLabel() { return this.customBadgePublic ? "Público" : "Privado"; }
+  get visibilityHint() {
+    return this.customBadgePublic
+      ? "Fica disponível para qualquer usuário VIP selecionar na aba Badges disponíveis."
+      : "Somente você pode ver e usar este badge.";
+  }
   get saveLabel() { return this.saving ? "Salvando…" : this.isCustom ? "Criar e enviar" : "Salvar ajustes"; }
   get badgeRows() {
     const own = this.savedSelection;
-    const custom = own?.custom_background_url ? [{ id: "custom", name: "Meu badge", logoUrl: own.custom_logo_url, badgeBackgroundUrl: own.custom_background_url }] : [];
-    return [{ id: "none", name: "Nenhum: Padrão", badgeText: "", logoUrl: "", badgeBackgroundUrl: "" }, ...(this.args.model.themes || []), ...custom]
-      .map(theme => ({ ...theme, selected: theme.id === this.themeId }));
+    const ownName = own?.custom_badge_name?.trim() || "Meu badge";
+    const ownVisibility = own?.custom_badge_public ? "Público" : "Privado";
+    const custom = own?.custom_background_url
+      ? [{ id: "custom", name: ownName, meta: ownVisibility, logoUrl: own.custom_logo_url, badgeBackgroundUrl: own.custom_background_url }]
+      : [];
+    const community = (this.communityThemes || []).map(theme => ({
+      ...theme,
+      meta: theme.creatorUsername ? `Público · por @${theme.creatorUsername}` : "Público",
+    }));
+    return [
+      { id: "none", name: "Nenhum: Padrão", badgeText: "", logoUrl: "", badgeBackgroundUrl: "" },
+      ...(this.args.model.themes || []),
+      ...custom,
+      ...community,
+    ].map(theme => ({ ...theme, selected: theme.id === this.themeId }));
   }
   get colorRows() {
     const rows = [{ value: "", name: "Padrão", from: null, to: null }, ...(this.args.model.colors || [])]
@@ -94,6 +116,11 @@ export default class WestanVipPainel extends Component {
   @action updateTitle(event) { this.customTitle = event.target.value; this.feedback = ""; }
   @action updateLogo(event) { this.logoUrl = event.target.value; this.feedback = ""; }
   @action updateBackground(event) { this.backgroundUrl = event.target.value; this.feedback = ""; }
+  @action updateBadgeName(event) { this.customBadgeName = event.target.value; this.feedback = ""; }
+  @action setBadgeVisibility(event) {
+    this.customBadgePublic = event.currentTarget.dataset.visibility === "public";
+    this.feedback = "";
+  }
 
   @action async save(event) {
     event.preventDefault();
@@ -104,10 +131,24 @@ export default class WestanVipPainel extends Component {
       if (this.colorChanged || !this.currentColorUnavailable) { data.nickname_color = this.nicknameColor; }
       if (this.isPremium) { data = { ...data, verified_enabled: this.verifiedEnabled, custom_title: this.customTitle }; }
     } else if (this.isCustom) {
-      data = { theme_id: "custom", custom_logo_url: this.logoUrl, custom_background_url: this.backgroundUrl };
+      data = {
+        theme_id: "custom",
+        custom_logo_url: this.logoUrl,
+        custom_background_url: this.backgroundUrl,
+        custom_badge_name: this.customBadgeName,
+        custom_badge_public: this.customBadgePublic,
+      };
     } else {
       data = { theme_id: this.themeId };
-      if (this.themeId === "custom") { data = { ...data, custom_logo_url: this.logoUrl, custom_background_url: this.backgroundUrl }; }
+      if (this.themeId === "custom") {
+        data = {
+          ...data,
+          custom_logo_url: this.logoUrl,
+          custom_background_url: this.backgroundUrl,
+          custom_badge_name: this.customBadgeName,
+          custom_badge_public: this.customBadgePublic,
+        };
+      }
     }
     this.saving = true;
     this.feedback = "";
@@ -115,6 +156,13 @@ export default class WestanVipPainel extends Component {
       const result = await ajax("/westan/vip-painel", { type: "PATCH", data });
       this.themeId = result.selection.theme_id;
       this.savedSelection = result.selection;
+      if (result.selection) {
+        this.customBadgeName = result.selection.custom_badge_name || "";
+        this.customBadgePublic = Boolean(result.selection.custom_badge_public);
+      }
+      if (Array.isArray(result.community_themes)) {
+        this.communityThemes = result.community_themes;
+      }
       this.feedback = "Ajustes salvos.";
       window.dispatchEvent(new CustomEvent("westan-premium-updated", { detail: result.decoration }));
     } catch (error) { popupAjaxError(error); }
@@ -147,7 +195,10 @@ export default class WestanVipPainel extends Component {
                       {{#if badge.logoUrl}}<img class="premium-badge-logo" src={{badge.logoUrl}} alt="" />{{else}}<b>{{badge.badgeText}}</b>{{/if}}
                       {{#if badge.selected}}<span class="premium-badge-check">{{dIcon "check"}}</span>{{/if}}
                     </span>
-                    <span>{{badge.name}}</span>
+                    <span class="westan-premium-badge-label">
+                      <span>{{badge.name}}</span>
+                      {{#if badge.meta}}<small class="westan-premium-badge-meta">{{badge.meta}}</small>{{/if}}
+                    </span>
                   </button>
                 {{/each}}
               </div>
@@ -155,6 +206,8 @@ export default class WestanVipPainel extends Component {
               <div class="westan-premium-editor">
                 <div class="westan-premium-fields">
                   {{#if this.isCustom}}
+                    <label for="premium-badge-name">Nome do badge (opcional)</label>
+                    <input id="premium-badge-name" maxlength="40" placeholder="Ex.: Meu badge" value={{this.customBadgeName}} {{on "input" this.updateBadgeName}} />
                     <label for="premium-logo">URL do Logo (opcional)</label>
                     <p>Formatos aceitos: PNG e WEBP<br />Dimensões mínimas: 230×90px</p>
                     <input id="premium-logo" type="url" placeholder="Cole aqui (opcional)" value={{this.logoUrl}} {{on "input" this.updateLogo}} />
@@ -162,6 +215,30 @@ export default class WestanVipPainel extends Component {
                     <p>Formatos aceitos: PNG, JPG ou GIF<br />Dimensões mínimas: 455×120px</p>
                     <input id="premium-background" type="url" required placeholder="Cole aqui" value={{this.backgroundUrl}} {{on "input" this.updateBackground}} />
                     <small>Até 5 MB por imagem. Use links HTTPS.</small>
+                    <label>Visibilidade do badge</label>
+                    <div class="westan-premium-visibility" role="group" aria-label="Visibilidade do badge">
+                      <button
+                        type="button"
+                        class="westan-premium-visibility__btn"
+                        aria-pressed={{if this.customBadgePublic "false" "true"}}
+                        data-visibility="private"
+                        {{on "click" this.setBadgeVisibility}}
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                        <span>Privado</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="westan-premium-visibility__btn"
+                        aria-pressed={{if this.customBadgePublic "true" "false"}}
+                        data-visibility="public"
+                        {{on "click" this.setBadgeVisibility}}
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /><path d="M2 12h20" /></svg>
+                        <span>Público</span>
+                      </button>
+                    </div>
+                    <small>{{this.visibilityHint}}</small>
                   {{else}}
                     {{#if this.isPremium}}<h2>Cor e selo verificado</h2>{{/if}}
                     <label for="premium-color">{{if this.isPremium "Escolha a cor do seu VIP" "Escolha a cor do seu nome de usuário"}}</label>
@@ -190,7 +267,12 @@ export default class WestanVipPainel extends Component {
                       {{#if this.previewLogo}}<img class="premium-badge-logo" src={{this.previewLogo}} alt="" />{{/if}}
                       <span class="premium-badge-check">{{dIcon "check"}}</span>
                     </div>
-                    <p>Meu badge</p>
+                    <div class="westan-premium-preview-caption">
+                      <p>{{this.previewBadgeName}}</p>
+                      <span class="westan-premium-visibility-pill {{if this.customBadgePublic 'is-public' 'is-private'}}">
+                        {{this.visibilityBadgeLabel}}
+                      </span>
+                    </div>
                   {{else}}
                     <div class="westan-premium-user-preview">
                       <img class="premium-avatar" src={{this.avatarUrl}} alt="" />
