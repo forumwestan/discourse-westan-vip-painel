@@ -36,3 +36,42 @@ plugins:
     default: '[{"value":"lilás degrade","name":"Lilás degradê","from":"#A12FE2","to":"#DA8AFF"},{"value":"dourado","name":"Dourado","from":"#D97706","to":"#FDE68A"},{"value":"rosa","name":"Rosa","from":"#DB2777","to":"#F472B6"},{"value":"azul","name":"Azul","from":"#2563EB","to":"#38BDF8"},{"value":"verde","name":"Verde","from":"#15803D","to":"#4ADE80"},{"value":"laranja","name":"Laranja","from":"#EA580C","to":"#FDBA74"}]'
     type: textarea
     description: "Catálogo único de cores. value corresponde ao campo legado; from/to aceitam #RRGGBB."
+
+  westan_vip_painel_livepix_enabled:
+    default: false
+    description: "Assinatura Premium pelo LivePix: checkout, webhook e entrada/saída automática do grupo de assinantes."
+
+  westan_vip_painel_livepix_client_id:
+    default: ""
+
+  westan_vip_painel_livepix_client_secret:
+    default: ""
+    secret: true
+
+  westan_vip_painel_livepix_webhook_token:
+    default: ""
+    secret: true
+
+  westan_vip_painel_livepix_plan_id:
+    default: ""
+
+  westan_vip_painel_livepix_plan_overrides:
+    default: ""
+    type: list
+    list_type: simple
+
+  westan_vip_painel_livepix_grace_days:
+    default: 3
+    min: 0
+    max: 30
+
+  westan_vip_painel_livepix_cancel_removes_immediately:
+    default: false
+
+  westan_vip_painel_livepix_api_url:
+    default: "https://api.livepix.gg"
+    hidden: true
+
+  westan_vip_painel_livepix_oauth_url:
+    default: "https://oauth.livepix.gg"
+    hidden: true

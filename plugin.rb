@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 # name: discourse-westan-vip-painel
-# about: Ajustes do Premium: cores, selo, títulos e badges personalizados
+# about: Ajustes do Premium: cores, selo, títulos, badges personalizados e assinatura pelo LivePix
 # meta_topic_id: 0
-# version: 0.2.3
+# version: 0.3.0
 # authors: Westan
 # url: https://github.com/forumwestan/discourse-westan-vip-painel
 # required_version: 3.2.0
@@ -12,6 +12,7 @@ enabled_site_setting :westan_vip_painel_enabled
 
 register_asset "stylesheets/westan-vip-painel/painel.scss"
 register_asset "stylesheets/westan-vip-painel/premium.scss"
+register_asset "stylesheets/westan-vip-painel/livepix-admin.scss"
 
 register_svg_icon "crown"
 register_svg_icon "bolt"
@@ -37,6 +38,14 @@ module ::WestanVipPainel
     custom_title: "westan_vip_custom_title"
   }.freeze
 
+  # Período no fórum (URL do checkout) => recorrência na API do LivePix.
+  LIVEPIX_RECURRENCES = {
+    "mensal" => "monthly",
+    "trimestral" => "quarterly",
+    "semestral" => "semiannual",
+    "anual" => "yearly",
+  }.freeze
+
   def self.vip_member?(user)
     Preferences.can_use?(user)
   end
@@ -49,10 +58,21 @@ end
 require_relative "lib/westan_vip_painel/engine"
 require_relative "lib/westan_vip_painel/preferences"
 require_relative "lib/westan_vip_painel/colors"
+require_relative "lib/westan_vip_painel/livepix_access"
 
 after_initialize do
   require_relative "app/controllers/westan_vip_painel/painel_controller"
   require_relative "lib/westan_vip_painel/badge_image"
+  require_relative "lib/westan_vip_painel/livepix_client"
+  require_relative "app/models/westan_vip_painel/livepix_subscription"
+  require_relative "app/services/westan_vip_painel/livepix_membership"
+  require_relative "app/services/westan_vip_painel/livepix_checkout"
+  require_relative "app/services/westan_vip_painel/livepix_sync"
+  require_relative "app/jobs/regular/westan_vip_painel_livepix_process_webhook"
+  require_relative "app/jobs/scheduled/westan_vip_painel_livepix_sync"
+  require_relative "app/controllers/westan_vip_painel/livepix_checkout_controller"
+  require_relative "app/controllers/westan_vip_painel/livepix_webhooks_controller"
+  require_relative "app/controllers/westan_vip_painel/livepix_admin_controller"
 
   add_to_serializer(:post, :westan_vip_painel) do
     WestanVipPainel.post_render_payload(object.user)
@@ -78,6 +98,14 @@ after_initialize do
     get   "/westan/vip-painel/post-users" => "westan_vip_painel/painel#post_users"
     get   "/westan/vip-painel/admin/catalog" => "westan_vip_painel/painel#admin_catalog"
     patch "/westan/vip-painel/admin/catalog" => "westan_vip_painel/painel#admin_update_catalog"
+
+    get "/westan/vip-painel/livepix/assinar/:plano" => "westan_vip_painel/livepix_checkout#start",
+        :constraints => { plano: /mensal|trimestral|semestral|anual/ }
+    get "/westan/vip-painel/livepix/retorno" => "westan_vip_painel/livepix_checkout#back"
+    post "/westan/vip-painel/livepix/webhooks/:token" => "westan_vip_painel/livepix_webhooks#receive"
+    get "/westan/vip-painel/livepix/admin/status" => "westan_vip_painel/livepix_admin#status"
+    post "/westan/vip-painel/livepix/admin/webhook" => "westan_vip_painel/livepix_admin#register_webhook"
+    post "/westan/vip-painel/livepix/admin/sync" => "westan_vip_painel/livepix_admin#sync"
   end
 
   Discourse::Application.routes.append do
@@ -86,6 +114,7 @@ after_initialize do
     get "/shop" => "list#latest"
     get "/shop/*path" => "list#latest"
     get "/admin/plugins/westan-vip-painel" => "list#latest"
+    get "/admin/plugins/westan-vip-painel/livepix" => "list#latest"
   end
 
   WestanVipPainel::CUSTOM_FIELDS.values.each do |field|

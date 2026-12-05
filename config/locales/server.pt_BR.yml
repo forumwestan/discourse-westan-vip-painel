@@ -1,0 +1,17 @@
+pt_BR:
+  site_settings:
+    westan_vip_painel_enabled: "Ativar os Ajustes do Premium."
+    westan_vip_painel_group: "Grupo VIP com acesso à escolha da cor do nome."
+    westan_vip_painel_premium_group: "Grupo dos assinantes pagantes. Libera badges, selo e título personalizados."
+    westan_vip_painel_color_field_id: "ID do campo de cor anterior do vip-westan. Mantenha o mesmo ID ao migrar."
+    westan_vip_painel_colors_json: "Catálogo unificado de cores. value deve corresponder ao valor antigo do campo."
+    westan_vip_painel_themes_json: "JSON catalog of VIP badge themes."
+    westan_vip_painel_nickname_styles_json: "JSON catalog of VIP nickname styles."
+    westan_vip_painel_livepix_enabled: "Ativar a assinatura Premium pelo LivePix (checkout, webhook e sincronização). Quem paga entra no grupo de assinantes (westan vip painel premium group)."
+    westan_vip_painel_livepix_client_id: "ID do cliente da aplicação de API criada no LivePix (Configurações → API)."
+    westan_vip_painel_livepix_client_secret: "Segredo do cliente da aplicação de API do LivePix. Fica guardado só no servidor."
+    westan_vip_painel_livepix_webhook_token: "Token secreto que faz parte da URL do webhook. Deixe vazio: ele é gerado ao abrir /admin/plugins/westan-vip-painel/livepix."
+    westan_vip_painel_livepix_plan_id: "ID do plano de assinatura do LivePix usado no checkout (/admin/plugins/westan-vip-painel/livepix lista os planos)."
+    westan_vip_painel_livepix_plan_overrides: "Opcional: plano diferente por período, no formato periodo=ID (ex.: anual=abc123). Períodos: mensal, trimestral, semestral, anual."
+    westan_vip_painel_livepix_grace_days: "Dias de tolerância após a data de renovação antes de tirar do grupo quem não renovou."
+    westan_vip_painel_livepix_cancel_removes_immediately: "Tirar do grupo assim que a assinatura for cancelada. Desligado: a pessoa fica até o fim do período já pago."
