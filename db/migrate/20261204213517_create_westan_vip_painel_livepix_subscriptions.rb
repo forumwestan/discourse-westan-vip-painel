@@ -2,7 +2,7 @@
 
 class CreateWestanVipPainelLivepixSubscriptions < ActiveRecord::Migration[7.0]
   def change
-    create_table :westan_vip_painel_livepix_subscriptions do |t|
+    create_table :westan_vip_painel_livepix_subscriptions, if_not_exists: true do |t|
       t.bigint :user_id, null: false
       t.string :username, null: false
       t.string :plano, null: false
@@ -19,13 +19,27 @@ class CreateWestanVipPainelLivepixSubscriptions < ActiveRecord::Migration[7.0]
       t.timestamps
     end
 
-    add_index :westan_vip_painel_livepix_subscriptions, :reference, unique: true
+    # Nomes curtos: o Postgres aceita no máximo 63 caracteres.
+    add_index :westan_vip_painel_livepix_subscriptions,
+              :reference,
+              unique: true,
+              name: "idx_wvp_livepix_subs_reference",
+              if_not_exists: true
     add_index :westan_vip_painel_livepix_subscriptions,
               :livepix_subscription_id,
               unique: true,
-              where: "livepix_subscription_id IS NOT NULL"
-    add_index :westan_vip_painel_livepix_subscriptions, :user_id
-    add_index :westan_vip_painel_livepix_subscriptions, %i[granted access_until]
-    add_index :westan_vip_painel_livepix_subscriptions, %i[status created_at]
+              where: "livepix_subscription_id IS NOT NULL",
+              name: "idx_wvp_livepix_subs_remote_id",
+              if_not_exists: true
+    add_index :westan_vip_painel_livepix_subscriptions, :user_id, name: "idx_wvp_livepix_subs_user",
+              if_not_exists: true
+    add_index :westan_vip_painel_livepix_subscriptions,
+              %i[granted access_until],
+              name: "idx_wvp_livepix_subs_granted",
+              if_not_exists: true
+    add_index :westan_vip_painel_livepix_subscriptions,
+              %i[status created_at],
+              name: "idx_wvp_livepix_subs_status",
+              if_not_exists: true
   end
 end

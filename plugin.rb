@@ -3,7 +3,7 @@
 # name: discourse-westan-vip-painel
 # about: Ajustes do Premium: cores, selo, títulos, badges personalizados e assinatura pelo LivePix
 # meta_topic_id: 0
-# version: 0.3.2
+# version: 0.3.3
 # authors: Westan
 # url: https://github.com/forumwestan/discourse-westan-vip-painel
 # required_version: 3.2.0
