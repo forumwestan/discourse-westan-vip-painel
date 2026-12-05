@@ -3,7 +3,7 @@
 # name: discourse-westan-vip-painel
 # about: Ajustes do Premium: cores, selo, títulos e badges personalizados
 # meta_topic_id: 0
-# version: 0.2.2
+# version: 0.2.3
 # authors: Westan
 # url: https://github.com/forumwestan/discourse-westan-vip-painel
 # required_version: 3.2.0
@@ -83,6 +83,8 @@ after_initialize do
   Discourse::Application.routes.append do
     get "/vip-painel" => "list#latest"
     get "/vip-painel/*path" => "list#latest"
+    get "/shop" => "list#latest"
+    get "/shop/*path" => "list#latest"
     get "/admin/plugins/westan-vip-painel" => "list#latest"
   end
 
