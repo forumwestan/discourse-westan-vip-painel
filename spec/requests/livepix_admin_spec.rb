@@ -37,6 +37,25 @@ RSpec.describe "LivePix admin" do
     expect(response.body).not_to include("secret-456")
   end
 
+  it "still reports the webhook when listing plans fails" do
+    stub_request(:get, "#{WestanVipPainelLivepixSpecHelpers::API}/v2/subscriptions/plans").with(query: hash_including({})).to_return(
+      status: 429,
+      headers: { "X-RateLimit-Limit" => "10", "X-RateLimit-Remaining" => "0" },
+    )
+    url = "#{Discourse.base_url}/westan/vip-painel/livepix/webhooks/#{SiteSetting.westan_vip_painel_livepix_webhook_token}"
+    stub_request(:get, "#{WestanVipPainelLivepixSpecHelpers::API}/v2/webhooks").to_return(
+      status: 200,
+      body: { data: [{ id: "wh-1", url: url }] }.to_json,
+    )
+    sign_in(admin)
+    get "/westan/vip-painel/livepix/admin/status.json"
+
+    expect(response.status).to eq(200)
+    expect(response.parsed_body["webhook_registered"]).to eq(true)
+    expect(response.parsed_body["api_ok"]).to eq(false)
+    expect(response.parsed_body["plans_error"]).to include("429", "restantes 0")
+  end
+
   it "registers the webhook in LivePix" do
     create =
       stub_request(:post, "#{WestanVipPainelLivepixSpecHelpers::API}/v2/webhooks").with(

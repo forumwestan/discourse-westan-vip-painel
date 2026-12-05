@@ -18,17 +18,26 @@ module WestanVipPainel
           LivepixSubscription.includes(:user).order(updated_at: :desc).limit(50).map(&:as_admin_json),
       }
 
+      # Planos e webhook são consultados em separado: um erro em um (por exemplo 429
+      # na lista de planos) não esconde o estado do outro.
       if LivepixClient.configured?
+        client = LivepixClient.new
+
         begin
-          client = LivepixClient.new
-          payload[:plans] = client.plans.map { |plan| plan.slice("id", "slug", "name", "amount", "currency") }
           payload[:webhooks] = client.webhooks.map { |hook| hook.slice("id", "url", "createdAt") }
           payload[:webhook_registered] = payload[:webhooks].any? { |hook| hook["url"] == webhook_url }
-          payload[:api_ok] = true
         rescue LivepixClient::Error => error
-          payload[:api_ok] = false
-          payload[:api_error] = error.message
+          payload[:webhooks_error] = error.message
         end
+
+        begin
+          payload[:plans] = client.plans.map { |plan| plan.slice("id", "slug", "name", "amount", "currency") }
+        rescue LivepixClient::Error => error
+          payload[:plans_error] = error.message
+        end
+
+        payload[:api_ok] = payload[:webhooks_error].blank? && payload[:plans_error].blank?
+        payload[:api_error] = [payload[:webhooks_error], payload[:plans_error]].compact.join(" · ").presence
       end
 
       render json: payload

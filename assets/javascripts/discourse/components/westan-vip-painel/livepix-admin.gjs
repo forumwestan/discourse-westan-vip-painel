@@ -105,6 +105,11 @@ export default class WestanVipPainelLivepixAdmin extends Component {
       {{#if this.status.webhook_registered}}
         <p>Cadastrado no LivePix.</p>
       {{else}}
+        {{#if this.status.webhooks_error}}
+          <p>Não foi possível conferir no LivePix: {{this.status.webhooks_error}}</p>
+        {{else if this.status.configured}}
+          <p>Ainda não cadastrado no LivePix.</p>
+        {{/if}}
         <button
           type="button"
           class="btn btn-primary"

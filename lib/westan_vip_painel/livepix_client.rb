@@ -62,7 +62,7 @@ module WestanVipPainel
     end
 
     def plans
-      Array(get("/v2/subscriptions/plans", { limit: PAGE_SIZE })["data"])
+      Array(get("/v2/subscriptions/plans")["data"])
     end
 
     def webhooks
@@ -130,10 +130,27 @@ module WestanVipPainel
       end
       raise NotFound.new("LivePix: #{path} não encontrado", status: 404) if response.status == 404
       unless (200..299).cover?(response.status)
-        raise Error.new("LivePix: HTTP #{response.status} em #{method.upcase} #{path}", status: response.status)
+        detail = rate_limit_detail(response) if response.status == 429
+        raise Error.new(
+          "LivePix: HTTP #{response.status} em #{method.upcase} #{path}#{detail}",
+          status: response.status,
+        )
       end
 
       parse(response)
+    end
+
+    # Inclui os headers de rate limit no erro, para entender um 429 pelo log.
+    def rate_limit_detail(response)
+      headers = response.headers || {}
+      parts = {
+        "limite" => headers["x-ratelimit-limit"],
+        "restantes" => headers["x-ratelimit-remaining"],
+        "reset" => headers["x-ratelimit-reset"],
+        "retry-after" => headers["retry-after"],
+      }.compact
+      return "" if parts.empty?
+      " (#{parts.map { |key, value| "#{key} #{value.to_s.first(20)}" }.join(", ")})"
     end
 
     def parse(response)
