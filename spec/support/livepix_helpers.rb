@@ -41,7 +41,7 @@ module WestanVipPainelLivepixSpecHelpers
   end
 
   def stub_active_list(items)
-    stub_request(:get, "#{API}/v2/subscriptions").with(query: hash_including("status" => "active")).to_return(
+    stub_request(:get, "#{API}/v2/subscriptions").with(query: hash_including({})).to_return(
       status: 200,
       body: { data: items }.to_json,
       headers: { "Content-Type" => "application/json" },

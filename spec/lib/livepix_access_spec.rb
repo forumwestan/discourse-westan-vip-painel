@@ -23,6 +23,13 @@ RSpec.describe WestanVipPainel::LivepixAccess do
     expect(described_class.access_until(status: "pending", renew_at: renew, previous: nil, grace_days: 3, now: now)).to be_nil
   end
 
+  it "reads the status in any case, including the American spelling" do
+    expect(described_class.access_until(status: "Active", renew_at: renew, previous: nil, grace_days: 3, now: now)).to eq_time(renew + 3.days)
+    expect(described_class.local_status("Active", "pending")).to eq("active")
+    expect(described_class.local_status("Canceled", "active")).to eq("cancelled")
+    expect(described_class.local_status("Pending", "pending")).to eq("pending")
+  end
+
   it "picks the plan per period, falling back to the default plan" do
     expect(described_class.plan_id_for("anual", default: "p1", overrides: ["anual=p9"])).to eq("p9")
     expect(described_class.plan_id_for("mensal", default: "p1", overrides: ["anual=p9"])).to eq("p1")

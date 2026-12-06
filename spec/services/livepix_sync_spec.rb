@@ -114,4 +114,28 @@ RSpec.describe WestanVipPainel::LivepixSync do
     sync.sync_all!
     expect(record.reload).to have_attributes(livepix_subscription_id: "sub-5", status: "active", granted: true)
   end
+
+  it "grants access when LivePix reports the status capitalized" do
+    record = pending_checkout(user)
+    stub_active_list(
+      [
+        remote_subscription(id: "sub-6", subscriber: user.username, status: "Active"),
+        remote_subscription(id: "sub-7", subscriber: "outro", status: "Pending"),
+      ],
+    )
+
+    sync.sync_all!
+    expect(record.reload).to have_attributes(livepix_subscription_id: "sub-6", status: "active", granted: true)
+    expect(GroupUser.exists?(group_id: group.id, user_id: user.id)).to eq(true)
+  end
+
+  it "activates a linked subscription that LivePix reports as Active" do
+    record = pending_checkout(user)
+    record.update!(livepix_subscription_id: "sub-8")
+    stub_remote_subscription(remote_subscription(id: "sub-8", subscriber: user.username, status: "Active"))
+    stub_active_list([])
+
+    sync.sync_all!
+    expect(record.reload).to have_attributes(status: "active", granted: true)
+  end
 end

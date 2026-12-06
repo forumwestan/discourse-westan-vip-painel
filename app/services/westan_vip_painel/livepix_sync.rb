@@ -70,7 +70,9 @@ module WestanVipPainel
       return 0 unless pending.exists?
 
       linked = 0
-      @client.subscriptions(status: "active").each do |remote|
+      # O filtro de status da API diferencia maiúsculas ("Active"): filtra aqui.
+      @client.subscriptions.each do |remote|
+        next unless LivepixAccess.normalize_status(remote["status"]) == "active"
         next if LivepixSubscription.where(livepix_subscription_id: remote["id"].to_s).exists?
         record = match_pending(remote, scope: pending)
         next unless record
