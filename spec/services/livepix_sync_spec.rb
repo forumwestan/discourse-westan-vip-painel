@@ -88,6 +88,16 @@ RSpec.describe WestanVipPainel::LivepixSync do
     expect(group.reload.users).to include(user)
   end
 
+  it "removes on expiry a member an admin added after the checkout started" do
+    record = pending_checkout(user, created_at: 1.hour.ago)
+    group.add(user)
+    activate!(record)
+    expect(record.reload.remove_membership_on_expiry).to eq(true)
+
+    WestanVipPainel::LivepixMembership.expire_due!(now: 40.days.from_now)
+    expect(group.reload.users).not_to include(user)
+  end
+
   it "keeps the member while another subscription is still paid" do
     first = activate!(pending_checkout(user), id: "sub-a", renew_at: 5.days.from_now)
     second = activate!(pending_checkout(user), id: "sub-b", renew_at: 60.days.from_now)

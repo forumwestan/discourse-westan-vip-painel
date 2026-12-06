@@ -2,7 +2,7 @@
 
 module WestanVipPainel
   # Coloca e tira o assinante do grupo VIP.
-  # Quem já estava no grupo antes da primeira assinatura (incluído à mão) nunca é removido por este plugin.
+  # Quem já estava no grupo antes do checkout da primeira assinatura (incluído à mão) nunca é removido por este plugin.
   class LivepixMembership
     class << self
       def group!
@@ -20,10 +20,14 @@ module WestanVipPainel
         group = group!
         DistributedMutex.synchronize("westan_vip_painel_livepix_member_#{user.id}") do
           record.reload
-          member = GroupUser.exists?(group_id: group.id, user_id: user.id)
+          membership = GroupUser.find_by(group_id: group.id, user_id: user.id)
+          member = membership.present?
           unless record.granted
             other = LivepixSubscription.granted.where(user_id: user.id).where.not(id: record.id).first
-            record.remove_membership_on_expiry = other ? other.remove_membership_on_expiry : !member
+            # Só é "incluído à mão" quem já estava no grupo antes do checkout; quem um admin
+            # colocou depois (ex.: enquanto o pagamento não era reconhecido) sai quando vencer.
+            manual = member && membership.created_at <= record.created_at
+            record.remove_membership_on_expiry = other ? other.remove_membership_on_expiry : !manual
             record.granted = true
           end
           group.add(user) unless member
