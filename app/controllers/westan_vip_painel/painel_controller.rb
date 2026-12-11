@@ -11,6 +11,7 @@ module WestanVipPainel
       premium = Preferences.premium?(current_user)
       render json: {
         can_use: Preferences.can_use?(current_user), is_premium: premium,
+        is_purple: Preferences.purple?(current_user),
         user: { id: current_user.id, username: current_user.username,
                 name: current_user.name.presence || current_user.username,
                 avatar_url: current_user.avatar_template&.gsub("{size}", "128") },
@@ -48,6 +49,12 @@ module WestanVipPainel
       %i[verified_enabled custom_card_enabled custom_badge_public].each do |key|
         next unless params.key?(key)
         changes[fields[key]] = ActiveModel::Type::Boolean.new.cast(params[key]) ? "true" : "false"
+      end
+      if params.key?(:nickname_effect)
+        raise Discourse::InvalidAccess unless Preferences.purple?(current_user)
+        effect = params[:nickname_effect].to_s
+        raise Discourse::InvalidParameters.new(:nickname_effect) unless Preferences::NICKNAME_EFFECTS.include?(effect)
+        changes[fields[:nickname_effect]] = effect
       end
       changes[fields[:custom_title]] = params[:custom_title].to_s.strip.first(40) if params.key?(:custom_title)
       changes[fields[:custom_badge_name]] = params[:custom_badge_name].to_s.strip.first(40) if params.key?(:custom_badge_name)

@@ -5,6 +5,7 @@ require "uri"
 module WestanVipPainel
   module Preferences
     PUBLIC_BADGES_KEY = "public_badges"
+    NICKNAME_EFFECTS = %w[none puff slant spin].freeze
 
     def self.in_group?(user, setting)
       return false unless user
@@ -16,8 +17,24 @@ module WestanVipPainel
       SiteSetting.westan_vip_painel_enabled && in_group?(user, SiteSetting.westan_vip_painel_premium_group)
     end
 
+    # Premium Purple: nickname animado. É um grupo à parte; não libera as opções do Premium.
+    # Antes do lançamento, só administradores têm acesso.
+    def self.purple?(user)
+      return false unless SiteSetting.westan_vip_painel_enabled && user
+      return true if user.admin
+      SiteSetting.westan_vip_painel_purple_launched &&
+        in_group?(user, SiteSetting.westan_vip_painel_purple_group)
+    end
+
     def self.can_use?(user)
-      SiteSetting.westan_vip_painel_enabled && (premium?(user) || in_group?(user, SiteSetting.westan_vip_painel_group))
+      SiteSetting.westan_vip_painel_enabled &&
+        (premium?(user) || purple?(user) || in_group?(user, SiteSetting.westan_vip_painel_group))
+    end
+
+    def self.nickname_effect(user)
+      return "none" unless purple?(user)
+      value = user.custom_fields[CUSTOM_FIELDS[:nickname_effect]].to_s
+      NICKNAME_EFFECTS.include?(value) ? value : "none"
     end
 
     def self.colors_available?
@@ -129,7 +146,8 @@ module WestanVipPainel
         custom_logo_url: premium ? media_url(user.custom_fields[fields[:custom_logo_url]]) : "",
         custom_background_url: premium ? media_url(user.custom_fields[fields[:custom_background_url]]) : "",
         custom_badge_name: premium ? user.custom_fields[fields[:custom_badge_name]].to_s : "",
-        custom_badge_public: premium && user.custom_fields[fields[:custom_badge_public]] == "true"
+        custom_badge_public: premium && user.custom_fields[fields[:custom_badge_public]] == "true",
+        nickname_effect: nickname_effect(user)
       }
     end
 
@@ -152,7 +170,8 @@ module WestanVipPainel
         verified: selected[:verified_enabled], custom_title: selected[:custom_title],
         badge_enabled: selected[:badge_enabled], custom_card_enabled: selected[:custom_card_enabled],
         nickname_style: colors_available? ? Colors.style(user) : nil,
-        nickname_color: selected[:nickname_color], theme: theme(user, selected) }
+        nickname_color: selected[:nickname_color], theme: theme(user, selected),
+        nickname_effect: selected[:nickname_effect] }
     end
   end
 end

@@ -27,6 +27,15 @@ plugins:
     type: group
     description: "Grupo de assinantes Premium. Libera selo, badges próprios e título."
 
+  westan_vip_painel_purple_launched:
+    default: false
+    description: "Premium Purple lançado. Desligado, só administradores veem e escolhem o nickname animado."
+
+  westan_vip_painel_purple_group:
+    default: "premium_purple"
+    type: group
+    description: "Grupo do Premium Purple (vale só depois do lançamento). Libera o nickname animado (Puff, Slant ou Spin) no perfil e no cartão de usuário."
+
   westan_vip_painel_color_field_id:
     default: 6
     min: 1

@@ -29,6 +29,7 @@ export default class WestanVipPainel extends Component {
   @tracked themeId = this.args.model.selection?.theme_id || "none";
   @tracked nicknameColor = this.args.model.selection?.nickname_color || "";
   @tracked colorChanged = false;
+  @tracked nicknameEffect = this.args.model.selection?.nickname_effect || "none";
   @tracked verifiedEnabled = this.args.model.selection?.verified_enabled ?? true;
   @tracked customTitle = this.args.model.selection?.custom_title || "";
   @tracked logoUrl = this.args.model.selection?.custom_logo_url || "";
@@ -42,6 +43,19 @@ export default class WestanVipPainel extends Component {
 
   get canUse() { return this.args.model.can_use; }
   get isPremium() { return this.args.model.is_premium; }
+  get isPurple() { return this.args.model.is_purple; }
+  get effectRows() {
+    return [
+      { value: "none", name: "Sem efeito" },
+      { value: "puff", name: "Puff: letras infladas" },
+      { value: "slant", name: "Slant: letras em 3D" },
+      { value: "spin", name: "Spin: ecos girando" },
+    ].map((row) => ({ ...row, selected: row.value === this.nicknameEffect }));
+  }
+  @action updateEffect(event) {
+    this.nicknameEffect = event.target.value;
+    this.feedback = "";
+  }
   get pageTitle() { return this.isPremium ? "Ajustes do Premium" : "Ajuste do VIP"; }
   get isBadges() { return this.section === "badges"; }
   get isCustom() { return this.section === "custom"; }
@@ -129,6 +143,7 @@ export default class WestanVipPainel extends Component {
     if (this.isAppearance) {
       data = {};
       if (this.colorChanged || !this.currentColorUnavailable) { data.nickname_color = this.nicknameColor; }
+      if (this.isPurple) { data.nickname_effect = this.nicknameEffect; }
       if (this.isPremium) { data = { ...data, verified_enabled: this.verifiedEnabled, custom_title: this.customTitle }; }
     } else if (this.isCustom) {
       data = {
@@ -249,6 +264,13 @@ export default class WestanVipPainel extends Component {
                       <small>A cor salva não está mais entre as opções do VIP. Ela será mantida até você escolher outra cor ou Padrão.</small>
                     {{else}}
                       {{#if this.selectedLegacyColor}}<small>Sua cor existente está preservada. A prévia depende do estilo configurado no tema.</small>{{/if}}
+                    {{/if}}
+                    {{#if this.isPurple}}
+                      <label for="premium-effect">Estilo do nickname (Premium Purple)</label>
+                      <select id="premium-effect" {{on "change" this.updateEffect}}>
+                        {{#each this.effectRows as |row|}}<option value={{row.value}} selected={{row.selected}}>{{row.name}}</option>{{/each}}
+                      </select>
+                      <small>Aparece no seu perfil e no seu cartão de usuário. Nomes com acento, "_" ou emoji usam o Puff no lugar do Slant.</small>
                     {{/if}}
                     {{#if this.isPremium}}
                       <label for="premium-verified">Ativar selo verificado no perfil?</label>

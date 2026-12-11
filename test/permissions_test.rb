@@ -39,7 +39,8 @@ module WestanVipPainel
     verified_enabled: "westan_vip_verified_enabled", badge_enabled: "westan_vip_badge_enabled",
     custom_card_enabled: "westan_vip_custom_card_enabled", custom_title: "westan_vip_custom_title",
     custom_logo_url: "westan_vip_custom_logo_url", custom_background_url: "westan_vip_custom_background_url",
-    custom_badge_name: "westan_vip_custom_badge_name", custom_badge_public: "westan_vip_custom_badge_public"
+    custom_badge_name: "westan_vip_custom_badge_name", custom_badge_public: "westan_vip_custom_badge_public",
+    nickname_effect: "westan_vip_nickname_effect"
   }
 end
 require_relative "../lib/westan_vip_painel/preferences"
@@ -61,6 +62,35 @@ class PremiumPermissionsTest < Minitest::Test
     @user = OpenStruct.new(id: 12, username: "Blair", name: "Blair", groups: [], custom_fields: {})
   end
   def group(name); @user.groups << OpenStruct.new(name: name, id: name == "vip" ? 10 : 20); end
+  def test_purple_before_launch_is_admin_only
+    SiteSetting.westan_vip_painel_purple_launched = false
+    SiteSetting.westan_vip_painel_purple_group = "premium_purple"
+    group("premium_purple")
+    @user.custom_fields["westan_vip_nickname_effect"] = "puff"
+    refute P.purple?(@user)
+    refute P.can_use?(@user)
+    @user.admin = true
+    assert P.purple?(@user)
+    assert P.can_use?(@user)
+    assert_equal "puff", P.payload(@user)[:nickname_effect]
+  end
+  def test_purple_after_launch_uses_group_and_rejects_unknown_effects
+    SiteSetting.westan_vip_painel_purple_launched = true
+    SiteSetting.westan_vip_painel_purple_group = "premium_purple"
+    group("premium_purple")
+    @user.custom_fields["westan_vip_nickname_effect"] = "spin"
+    assert P.purple?(@user)
+    refute P.premium?(@user)
+    assert_equal "spin", P.selection(@user)[:nickname_effect]
+    @user.custom_fields["westan_vip_nickname_effect"] = "<script>"
+    assert_equal "none", P.payload(@user)[:nickname_effect]
+  end
+  def test_effect_is_hidden_when_access_ends
+    SiteSetting.westan_vip_painel_purple_launched = true
+    group("vip")
+    @user.custom_fields["westan_vip_nickname_effect"] = "slant"
+    assert_equal "none", P.payload(@user)[:nickname_effect]
+  end
   def test_ordinary_member_has_no_access
     refute P.can_use?(@user)
     assert_nil P.payload(@user)

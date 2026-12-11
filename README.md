@@ -2,6 +2,14 @@
 
 Plugin Discourse **Ajustes do Premium**. Integra as cores do antigo `vip-westan` ao painel, preservando `/vip-painel` e os campos salvos.
 
+## Premium Purple (ainda não lançado)
+
+Estilo animado do nickname, escolhido em **Ajustes do Premium → Aparência**: Puff (letras infladas), Slant (letras em 3D) ou Spin (ecos girando). O tema Westan Beta desenha o efeito no perfil e no cartão de usuário; nos posts o nickname continua comum.
+
+- Enquanto `westan_vip_painel_purple_launched` estiver desligado, **só administradores** veem a opção e o efeito.
+- Para lançar: crie o grupo `premium_purple` (ou ajuste `westan_vip_painel_purple_group`) e ligue `westan_vip_painel_purple_launched`.
+- O Purple é separado do Premium: não libera selo, badges nem título.
+
 ## Acesso
 
 | Membro | Recursos |
