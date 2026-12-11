@@ -3,7 +3,7 @@
 # name: discourse-westan-vip-painel
 # about: Ajustes do Premium: cores, selo, títulos, badges personalizados e assinatura pelo LivePix
 # meta_topic_id: 0
-# version: 0.4.0
+# version: 0.4.1
 # authors: Westan
 # url: https://github.com/forumwestan/discourse-westan-vip-painel
 # required_version: 3.2.0
@@ -36,7 +36,8 @@ module ::WestanVipPainel
     custom_badge_name: "westan_vip_custom_badge_name",
     custom_badge_public: "westan_vip_custom_badge_public",
     custom_title: "westan_vip_custom_title",
-    nickname_effect: "westan_vip_nickname_effect"
+    nickname_effect: "westan_vip_nickname_effect",
+    nickname_effect_color: "westan_vip_nickname_effect_color"
   }.freeze
 
   # Período no fórum (URL do checkout) => recorrência na API do LivePix.

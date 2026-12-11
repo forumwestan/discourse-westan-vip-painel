@@ -37,6 +37,36 @@ module WestanVipPainel
       NICKNAME_EFFECTS.include?(value) ? value : "none"
     end
 
+    HEX6 = /\A#[0-9a-fA-F]{6}\z/
+
+    # Cores do nickname animado, definidas pelo admin. O membro guarda o id; a cor sai do catálogo,
+    # então mudar o tom no admin muda para todos que escolheram aquela opção.
+    def self.effect_colors(include_disabled: false)
+      raw = JSON.parse(SiteSetting.westan_vip_painel_purple_colors_json.to_s)
+      return [] unless raw.is_a?(Array)
+      raw.filter_map do |item|
+        next unless item.is_a?(Hash) && item["id"].to_s.strip.present? && item["color"].to_s.match?(HEX6)
+        enabled = item["enabled"] != false
+        next if !enabled && !include_disabled
+        { "id" => item["id"].to_s.strip, "name" => item["name"].to_s.strip.presence || item["id"].to_s.strip,
+          "color" => item["color"].upcase, "enabled" => enabled }
+      end
+    rescue JSON::ParserError
+      []
+    end
+
+    def self.nickname_effect_color_id(user)
+      return "" unless purple?(user)
+      id = user.custom_fields[CUSTOM_FIELDS[:nickname_effect_color]].to_s
+      effect_colors.any? { |item| item["id"] == id } ? id : ""
+    end
+
+    # Vazio quer dizer a cor própria de cada estilo.
+    def self.nickname_effect_color(user)
+      id = nickname_effect_color_id(user)
+      id.empty? ? "" : effect_colors.find { |item| item["id"] == id }["color"]
+    end
+
     def self.colors_available?
       SiteSetting.westan_vip_painel_enabled
     end
@@ -147,7 +177,8 @@ module WestanVipPainel
         custom_background_url: premium ? media_url(user.custom_fields[fields[:custom_background_url]]) : "",
         custom_badge_name: premium ? user.custom_fields[fields[:custom_badge_name]].to_s : "",
         custom_badge_public: premium && user.custom_fields[fields[:custom_badge_public]] == "true",
-        nickname_effect: nickname_effect(user)
+        nickname_effect: nickname_effect(user),
+        nickname_effect_color: nickname_effect_color_id(user)
       }
     end
 
@@ -171,7 +202,8 @@ module WestanVipPainel
         badge_enabled: selected[:badge_enabled], custom_card_enabled: selected[:custom_card_enabled],
         nickname_style: colors_available? ? Colors.style(user) : nil,
         nickname_color: selected[:nickname_color], theme: theme(user, selected),
-        nickname_effect: selected[:nickname_effect] }
+        nickname_effect: selected[:nickname_effect],
+        nickname_effect_color: nickname_effect_color(user) }
     end
   end
 end

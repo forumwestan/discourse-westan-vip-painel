@@ -4,6 +4,8 @@ Plugin Discourse **Ajustes do Premium**. Integra as cores do antigo `vip-westan`
 
 ## Premium Purple (ainda não lançado)
 
+As cores que o membro pode escolher para o nickname animado ficam em Ajustes do Premium (admin), aba **Nickname animado**. O membro guarda o ID da cor; sem escolha, cada estilo usa a própria cor.
+
 Estilo animado do nickname, escolhido em **Ajustes do Premium → Aparência**: Puff (letras infladas), Slant (letras em 3D) ou Spin (ecos girando). O tema Westan Beta desenha o efeito no perfil e no cartão de usuário; nos posts o nickname continua comum.
 
 - Enquanto `westan_vip_painel_purple_launched` estiver desligado, **só administradores** veem a opção e o efeito.

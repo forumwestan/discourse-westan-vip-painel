@@ -31,6 +31,8 @@ const DEFAULT_STYLE = {
   to: "#EC4899",
 };
 
+const DEFAULT_EFFECT_COLOR = { id: "nova-cor", name: "Nova cor", color: "#9D4EDD", enabled: true };
+
 function clone(items) {
   return (items || []).map((item) => ({ ...item }));
 }
@@ -42,6 +44,8 @@ function gradientStyle(from, to) {
 export default class WestanVipPainelAdminCatalog extends Component {
   @tracked themes = clone(this.args.model.themes);
   @tracked nicknameStyles = clone(this.args.model.colors).map(color => ({ ...color, id: color.value }));
+  @tracked effectColors = clone(this.args.model.effect_colors);
+  @tracked activeEffectColorIndex = 0;
   @tracked activeThemeIndex = 0;
   @tracked activeStyleIndex = 0;
   @tracked section = "themes";
@@ -49,6 +53,67 @@ export default class WestanVipPainelAdminCatalog extends Component {
 
   get isThemesSection() {
     return this.section === "themes";
+  }
+
+  get isStylesSection() {
+    return this.section === "styles";
+  }
+
+  get isEffectSection() {
+    return this.section === "effect";
+  }
+
+  get activeEffectColor() {
+    return this.effectColors[this.activeEffectColorIndex] || this.effectColors[0] || DEFAULT_EFFECT_COLOR;
+  }
+
+  get hasEffectColors() {
+    return this.effectColors.length > 0;
+  }
+
+  get effectColorTabs() {
+    return this.effectColors.map((item, index) => ({
+      ...item,
+      index,
+      tabClass: index === this.activeEffectColorIndex ? "is-active" : "",
+      label: item.name || `Cor ${index + 1}`,
+    }));
+  }
+
+  get activeEffectColorStyle() {
+    return htmlSafe(`color:${this.activeEffectColor.color};`);
+  }
+
+  @action
+  showEffect() {
+    this.section = "effect";
+  }
+
+  @action
+  selectEffectColor(event) {
+    this.activeEffectColorIndex = Number(event.currentTarget.dataset.index);
+  }
+
+  @action
+  addEffectColor() {
+    this.effectColors = [...this.effectColors, { ...DEFAULT_EFFECT_COLOR, id: `cor-${Date.now()}` }];
+    this.activeEffectColorIndex = this.effectColors.length - 1;
+    this.section = "effect";
+  }
+
+  @action
+  removeEffectColor() {
+    this.effectColors = this.effectColors.filter((_, index) => index !== this.activeEffectColorIndex);
+    this.activeEffectColorIndex = Math.max(0, this.activeEffectColorIndex - 1);
+  }
+
+  @action
+  updateEffectColor(event) {
+    const field = event.currentTarget.dataset.field;
+    const value = field === "enabled" ? event.target.checked : event.target.value;
+    this.effectColors = this.effectColors.map((item, index) =>
+      index === this.activeEffectColorIndex ? { ...item, [field]: value } : item
+    );
   }
 
   get activeTheme() {
@@ -168,10 +233,13 @@ export default class WestanVipPainelAdminCatalog extends Component {
       data: {
         themes: this.themes,
         colors: this.nicknameStyles.map(style => ({ ...style, value: style.id })),
+        effect_colors: this.effectColors,
       },
     });
     this.themes = clone(response.themes);
     this.nicknameStyles = clone(response.colors).map(color => ({ ...color, id: color.value }));
+    this.effectColors = clone(response.effect_colors);
+    this.activeEffectColorIndex = Math.min(this.activeEffectColorIndex, Math.max(0, this.effectColors.length - 1));
     this.activeThemeIndex = Math.min(this.activeThemeIndex, Math.max(0, this.themes.length - 1));
     this.activeStyleIndex = Math.min(this.activeStyleIndex, Math.max(0, this.nicknameStyles.length - 1));
     } catch (error) { popupAjaxError(error); }
@@ -188,12 +256,14 @@ export default class WestanVipPainelAdminCatalog extends Component {
         <div>
           <button type="button" {{on "click" this.addTheme}}>{{dIcon "plus"}} Novo tema</button>
           <button type="button" {{on "click" this.addStyle}}>{{dIcon "plus"}} Novo nickname</button>
+          <button type="button" {{on "click" this.addEffectColor}}>{{dIcon "plus"}} Nova cor animada</button>
         </div>
       </header>
 
       <nav class="westan-vip-admin__switch">
         <button type="button" class={{if this.isThemesSection "is-active"}} {{on "click" this.showThemes}}>Temas e badges</button>
-        <button type="button" class={{if this.isThemesSection "" "is-active"}} {{on "click" this.showStyles}}>Cores do nickname</button>
+        <button type="button" class={{if this.isStylesSection "is-active"}} {{on "click" this.showStyles}}>Cores do nickname</button>
+        <button type="button" class={{if this.isEffectSection "is-active"}} {{on "click" this.showEffect}}>Nickname animado</button>
       </nav>
 
       {{#if this.isThemesSection}}
@@ -249,6 +319,46 @@ export default class WestanVipPainelAdminCatalog extends Component {
             <input type="checkbox" checked={{this.activeTheme.enabled}} data-field="enabled" {{on "change" this.updateTheme}} />
             Tema ativo
           </label>
+        </section>
+      {{else if this.isEffectSection}}
+        <section class="westan-vip-admin__tabs">
+          {{#each this.effectColorTabs as |item|}}
+            <button type="button" class={{item.tabClass}} data-index={{item.index}} {{on "click" this.selectEffectColor}}>{{item.label}}</button>
+          {{/each}}
+        </section>
+
+        <section class="westan-vip-admin__panel">
+          {{#if this.hasEffectColors}}
+            <div class="westan-vip-admin__panel-head">
+              <div>
+                <strong>{{this.activeEffectColor.name}}</strong>
+                <span>ID: {{this.activeEffectColor.id}}</span>
+              </div>
+              <button type="button" class="is-danger" {{on "click" this.removeEffectColor}}>{{dIcon "trash-can"}} Remover</button>
+            </div>
+
+            <div class="westan-vip-admin__nickname-preview">
+              <p>Cor do nickname animado (Premium Purple)</p>
+              <strong style={{this.activeEffectColorStyle}}>Nugget</strong>
+              <span>Puff, Slant e Spin</span>
+            </div>
+
+            <div class="westan-vip-admin__grid">
+              <label>Nome da cor<input value={{this.activeEffectColor.name}} data-field="name" maxlength="40" {{on "input" this.updateEffectColor}} /></label>
+              <label>ID da cor<input value={{this.activeEffectColor.id}} data-field="id" maxlength="40" {{on "input" this.updateEffectColor}} /><small>Quem escolheu esta cor fica com ela pelo ID. Mudar o ID volta essas pessoas para a cor do estilo.</small></label>
+            </div>
+
+            <div class="westan-vip-admin__colors westan-vip-admin__colors--short">
+              <label>Cor<input type="color" value={{this.activeEffectColor.color}} data-field="color" {{on "input" this.updateEffectColor}} /></label>
+            </div>
+
+            <label class="westan-vip-admin__check">
+              <input type="checkbox" checked={{this.activeEffectColor.enabled}} data-field="enabled" {{on "change" this.updateEffectColor}} />
+              Cor ativa
+            </label>
+          {{else}}
+            <p>Nenhuma cor ainda. Use "Nova cor animada" para criar a primeira.</p>
+          {{/if}}
         </section>
       {{else}}
         <section class="westan-vip-admin__tabs">

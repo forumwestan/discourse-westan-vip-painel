@@ -30,6 +30,7 @@ export default class WestanVipPainel extends Component {
   @tracked nicknameColor = this.args.model.selection?.nickname_color || "";
   @tracked colorChanged = false;
   @tracked nicknameEffect = this.args.model.selection?.nickname_effect || "none";
+  @tracked nicknameEffectColor = this.args.model.selection?.nickname_effect_color || "";
   @tracked verifiedEnabled = this.args.model.selection?.verified_enabled ?? true;
   @tracked customTitle = this.args.model.selection?.custom_title || "";
   @tracked logoUrl = this.args.model.selection?.custom_logo_url || "";
@@ -51,6 +52,15 @@ export default class WestanVipPainel extends Component {
       { value: "slant", name: "Slant: letras em 3D" },
       { value: "spin", name: "Spin: ecos girando" },
     ].map((row) => ({ ...row, selected: row.value === this.nicknameEffect }));
+  }
+  get hasEffect() { return this.nicknameEffect !== "none"; }
+  get effectColorRows() {
+    return [{ id: "", name: "Cor do próprio estilo" }, ...(this.args.model.effect_colors || [])]
+      .map((row) => ({ ...row, selected: row.id === this.nicknameEffectColor }));
+  }
+  @action updateEffectColor(event) {
+    this.nicknameEffectColor = event.target.value;
+    this.feedback = "";
   }
   @action updateEffect(event) {
     this.nicknameEffect = event.target.value;
@@ -143,7 +153,10 @@ export default class WestanVipPainel extends Component {
     if (this.isAppearance) {
       data = {};
       if (this.colorChanged || !this.currentColorUnavailable) { data.nickname_color = this.nicknameColor; }
-      if (this.isPurple) { data.nickname_effect = this.nicknameEffect; }
+      if (this.isPurple) {
+        data.nickname_effect = this.nicknameEffect;
+        data.nickname_effect_color = this.nicknameEffectColor;
+      }
       if (this.isPremium) { data = { ...data, verified_enabled: this.verifiedEnabled, custom_title: this.customTitle }; }
     } else if (this.isCustom) {
       data = {
@@ -270,7 +283,13 @@ export default class WestanVipPainel extends Component {
                       <select id="premium-effect" {{on "change" this.updateEffect}}>
                         {{#each this.effectRows as |row|}}<option value={{row.value}} selected={{row.selected}}>{{row.name}}</option>{{/each}}
                       </select>
-                      <small>Aparece no seu perfil e no seu cartão de usuário. Nomes com acento, "_" ou emoji usam o Puff no lugar do Slant.</small>
+                      {{#if this.hasEffect}}
+                        <label for="premium-effect-color">Cor do nickname animado</label>
+                        <select id="premium-effect-color" {{on "change" this.updateEffectColor}}>
+                          {{#each this.effectColorRows as |row|}}<option value={{row.id}} selected={{row.selected}}>{{row.name}}</option>{{/each}}
+                        </select>
+                      {{/if}}
+                      <small>Aparece no seu perfil, no seu cartão de usuário e nos seus posts. Nomes com acento, "_" ou emoji usam o Puff no lugar do Slant.</small>
                     {{/if}}
                     {{#if this.isPremium}}
                       <label for="premium-verified">Ativar selo verificado no perfil?</label>

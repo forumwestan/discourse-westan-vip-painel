@@ -40,7 +40,7 @@ module WestanVipPainel
     custom_card_enabled: "westan_vip_custom_card_enabled", custom_title: "westan_vip_custom_title",
     custom_logo_url: "westan_vip_custom_logo_url", custom_background_url: "westan_vip_custom_background_url",
     custom_badge_name: "westan_vip_custom_badge_name", custom_badge_public: "westan_vip_custom_badge_public",
-    nickname_effect: "westan_vip_nickname_effect"
+    nickname_effect: "westan_vip_nickname_effect", nickname_effect_color: "westan_vip_nickname_effect_color"
   }
 end
 require_relative "../lib/westan_vip_painel/preferences"
@@ -84,6 +84,29 @@ class PremiumPermissionsTest < Minitest::Test
     assert_equal "spin", P.selection(@user)[:nickname_effect]
     @user.custom_fields["westan_vip_nickname_effect"] = "<script>"
     assert_equal "none", P.payload(@user)[:nickname_effect]
+  end
+  def test_effect_color_comes_from_the_admin_catalog
+    SiteSetting.westan_vip_painel_purple_launched = true
+    SiteSetting.westan_vip_painel_purple_group = "premium_purple"
+    SiteSetting.westan_vip_painel_purple_colors_json =
+      '[{"id":"azul","name":"Azul","color":"#2563eb"},{"id":"off","color":"#000000","enabled":false},{"id":"ruim","color":"red"}]'
+    group("premium_purple")
+    assert_equal %w[azul], P.effect_colors.map { |item| item["id"] }
+    assert_equal %w[azul off], P.effect_colors(include_disabled: true).map { |item| item["id"] }
+    @user.custom_fields["westan_vip_nickname_effect_color"] = "azul"
+    assert_equal "azul", P.selection(@user)[:nickname_effect_color]
+    assert_equal "#2563EB", P.payload(@user)[:nickname_effect_color]
+    @user.custom_fields["westan_vip_nickname_effect_color"] = "off"
+    assert_equal "", P.payload(@user)[:nickname_effect_color]
+    SiteSetting.westan_vip_painel_purple_colors_json = "não é json"
+    assert_equal [], P.effect_colors
+  end
+  def test_effect_color_is_hidden_when_access_ends
+    SiteSetting.westan_vip_painel_purple_launched = true
+    SiteSetting.westan_vip_painel_purple_colors_json = '[{"id":"azul","color":"#2563EB"}]'
+    group("vip")
+    @user.custom_fields["westan_vip_nickname_effect_color"] = "azul"
+    assert_equal "", P.payload(@user)[:nickname_effect_color]
   end
   def test_effect_is_hidden_when_access_ends
     SiteSetting.westan_vip_painel_purple_launched = true
